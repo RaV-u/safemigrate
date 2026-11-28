@@ -1,13 +1,21 @@
 [project]
 name = "carrer-agent"
 version = "0.1.0"
-description = "Carrier Agent"
+description = "SafeMigrate: Sri Lanka Migrant Worker Recruitment Checker built with Google ADK"
 authors = [
     { name = "kavix", email = "kavix@yahoo.com" }
 ]
 requires-python = ">=3.12"
 dependencies = [
     "google-adk>=1.18.0",
+    "pillow>=11.0.0",
+    "pydantic>=2.10.0",
+    "rapidfuzz>=3.10.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
 ]
 
 [project.scripts]
