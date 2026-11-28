@@ -3,7 +3,10 @@
 import os
 from typing import Any, Optional, Union
 
+from dotenv import load_dotenv
 from google.adk.agents import Agent
+
+load_dotenv()
 from google.adk.agents.context import Context
 from google.adk.models.lite_llm import LiteLlm
 from google.adk.models.llm_request import LlmRequest
@@ -73,14 +76,15 @@ async def mistral_fallback_on_model_error(
         return None
 
     mistral_key = os.getenv("MISTRAL_API_KEY", "").strip()
+    fallback_model = os.getenv("SAFEMIGRATE_FALLBACK_MODEL", "mistral/mistral-large-latest")
     if fallback_llm is None:
         if not mistral_key or mistral_key == "your-mistral-api-key-here":
             return None
-        fallback_model = os.getenv("SAFEMIGRATE_FALLBACK_MODEL", "mistral/mistral-large-latest")
         fallback_llm = LiteLlm(model=fallback_model)
 
-    # Set model name on the cloned request for LiteLlm and return the first response.
-    async for response in fallback_llm.generate_content_async(llm_request, stream=False):
+    # Ensure the forwarded request targets the Mistral model rather than Gemini.
+    fallback_request = llm_request.model_copy(update={"model": fallback_model})
+    async for response in fallback_llm.generate_content_async(fallback_request, stream=False):
         return response
     return None
 
