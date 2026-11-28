@@ -81,8 +81,20 @@ def test_select_primary_model_uses_groq_when_selected(monkeypatch) -> None:  # t
     """Verify select_primary_model selects LiteLlm Groq when SAFEMIGRATE_PROVIDER=groq."""
     monkeypatch.setenv("SAFEMIGRATE_PROVIDER", "groq")
     monkeypatch.setenv("GROQ_API_KEY", "test-groq-key")
+    monkeypatch.setenv("SAFEMIGRATE_GROQ_MODEL", "groq/openai/gpt-oss-20b")
     model = select_primary_model()
-    assert getattr(model, "model", None) == "groq/openai/gpt-oss-120b"
+    assert getattr(model, "model", None) == "groq/openai/gpt-oss-20b"
+
+
+def test_get_fallback_candidates_rotates_and_excludes_failed(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Verify fallback chain includes Groq models and excludes the failed model."""
+    from carrer_agent.agent import _get_fallback_candidates
+
+    monkeypatch.setenv("GROQ_API_KEY", "test-groq-key")
+    monkeypatch.setenv("SAFEMIGRATE_GROQ_MODEL", "groq/openai/gpt-oss-20b")
+    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+    candidates = _get_fallback_candidates(exclude_model="groq/openai/gpt-oss-20b")
+    assert candidates == ["groq/qwen/qwen3.8-27b", "groq/openai/gpt-oss-120b"]
 
 
 def test_mistral_fallback_on_rate_limit_error() -> None:

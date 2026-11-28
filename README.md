@@ -6,29 +6,94 @@
 
 ---
 
-## Architecture Overview
+## Architecture & UML Diagrams
 
-SafeMigrate separates **fast System-1 decisions (Jev)**, **multimodal understanding & translation (Gemini + Google ADK)**, and **facts & scoring (deterministic Python)**:
+SafeMigrate separates **fast System-1 decisions (Jev)**, **multimodal understanding & translation (Google ADK with Gemini / Groq / Mistral)**, and **facts & scoring (deterministic Python)**.
 
-```text
-Worker Message / Photos (Sinhala, Tamil, English)
-   │
-   ▼
-[1] Jev System-1 Triage + Keyword Pre-Router
-   ├─ Emergency / Held Passport / Distress Abroad ──▶ Immediate Help Mode (SLBFE 1989, Embassy, CID)
-   └─ Pre-Departure Check ──▶ Google ADK Coordinator (Gemini)
-                                 │
-                                 ├─▶ Deterministic Checkers (Pure Python + SLBFE Data)
-                                 │     ├─ Agency & Clone Detection (rapidfuzz + phone norm)
-                                 │     ├─ License Validity (active / expired / suspended)
-                                 │     ├─ Approved Job Order & Fee Limit Check
-                                 │     ├─ Scam Pattern + Jev Prompt-Injection Screening
-                                 │     └─ Contract Rules & Ad-vs-Contract Cross-Check
-                                 │
-                                 ├─▶ Fixed-Rule Risk Scorer (Python)
-                                 │     └─ Verdict + Score + Source Citations
-                                 │
-                                 └─▶ Multilingual Report + Privacy-Safe Handoff Summary
+### 1. Request & Verification Flow (UML Sequence Diagram)
+
+```mermaid
+sequenceDiagram
+    actor Worker as Migrant Worker (si/ta/en)
+    participant Router as Safety Pre-Router (Keywords + Jev)
+    participant Agent as Google ADK Agent (Gemini / Groq)
+    participant Tools as Deterministic Checkers (Python)
+    participant Repo as SafeMigrateRepository (SLBFE Data)
+    participant Scorer as Fixed Risk Scorer
+
+    Worker->>Router: Message / Ad Screenshot / Contract Photos
+    Router->>Router: check_emergency_signal_tool()
+    alt Emergency Abroad / Held Passport
+        Router->>Repo: find_contact(situation, country)
+        Repo-->>Worker: Immediate Help Mode (SLBFE 1989, Embassy, CID)
+    else Pre-Departure Verification
+        Router->>Agent: Route intent + language
+        Agent->>Tools: lookup_agency / check_license / lookup_vacancy / check_fee
+        Tools->>Repo: Query SLBFE records & rules
+        Repo-->>Tools: Official records + source_url + last_updated
+        Tools-->>Agent: Structured Findings[]
+        Agent->>Tools: check_contract_terms / detect_scam_patterns
+        Tools-->>Agent: Contract & Scam Findings[]
+        Agent->>Scorer: calculate_risk_score_tool(findings)
+        Scorer-->>Agent: RiskVerdict (Score + Verdict Band)
+        Agent-->>Worker: Plain-language Report + Citations + SLBFE 1989
+    end
+```
+
+### 2. Core Domain Model (UML Class Diagram)
+
+```mermaid
+classDiagram
+    class SafeMigrateRepository {
+        <<interface>>
+        +list_agencies() list~AgencyRecord~
+        +get_agency_by_id(agency_id) AgencyRecord
+        +list_job_orders() list~JobOrderRecord~
+        +list_fee_limits() list~FeeLimitRecord~
+        +list_contract_rules(country) list~CountryContractRule~
+        +list_contacts() list~OfficialContact~
+    }
+
+    class AgencyRecord {
+        +str id
+        +str name
+        +str license_no
+        +AgencyStatus status
+        +date expires_on
+        +list~str~ phones
+        +str source_url
+        +date last_updated
+    }
+
+    class JobOrderRecord {
+        +str id
+        +str agency_id
+        +str foreign_employer
+        +str country
+        +str job_category
+        +date approved_on
+    }
+
+    class Finding {
+        +str checker
+        +str label
+        +SeverityLevel severity
+        +int points
+        +str evidence_text
+        +str source_url
+    }
+
+    class RiskVerdict {
+        +VerdictLabel verdict
+        +int score
+        +bool critical_override
+        +bool missing_key_data
+        +list~Finding~ findings
+    }
+
+    SafeMigrateRepository --> AgencyRecord : provides
+    SafeMigrateRepository --> JobOrderRecord : provides
+    RiskVerdict *-- Finding : aggregates
 ```
 
 ---
