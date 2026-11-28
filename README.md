@@ -1,49 +1,132 @@
 # SafeMigrate — Sri Lanka Migrant Worker Recruitment Checker
 
-An AI-powered verification assistant built with **Google ADK** and **Gemini** to help Sri Lankan migrant workers check recruitment agencies, job vacancies, fees, and employment contracts before paying or signing.
+**SafeMigrate** is an AI-powered verification assistant built with **Google ADK**, **Gemini**, and **Jev (TypeSafe System-1)** to help Sri Lankan migrant workers verify foreign employment agencies, job advertisements, recruitment fees, and employment contracts before paying money or signing anything.
 
-> **Disclaimer:** SafeMigrate provides informational checks grounded in official SLBFE data and fixed rules—not legal advice. It never declares a job "safe"; it reports **"No red flags found"**, **"Check these points"**, **"High risk, do not pay or sign"**, or **"Could not verify"**. For official verification or complaints, call the **SLBFE 24-hour hotline: 1989**.
+> **Important Disclaimer:** SafeMigrate provides informational checks grounded in official SLBFE data and fixed Python rules—not legal advice. It **never** declares a job *"safe"*. It reports **"No red flags found"**, **"Check these points"**, **"High risk, do not pay or sign"**, or **"Could not verify"**. For official verification or complaints, call the **SLBFE 24-hour hotline: `1989`**.
+
+---
+
+## Architecture Overview
+
+SafeMigrate separates **fast System-1 decisions (Jev)**, **multimodal understanding & translation (Gemini + Google ADK)**, and **facts & scoring (deterministic Python)**:
+
+```text
+Worker Message / Photos (Sinhala, Tamil, English)
+   │
+   ▼
+[1] Jev System-1 Triage + Keyword Pre-Router
+   ├─ Emergency / Held Passport / Distress Abroad ──▶ Immediate Help Mode (SLBFE 1989, Embassy, CID)
+   └─ Pre-Departure Check ──▶ Google ADK Coordinator (Gemini)
+                                 │
+                                 ├─▶ Deterministic Checkers (Pure Python + SLBFE Data)
+                                 │     ├─ Agency & Clone Detection (rapidfuzz + phone norm)
+                                 │     ├─ License Validity (active / expired / suspended)
+                                 │     ├─ Approved Job Order & Fee Limit Check
+                                 │     ├─ Scam Pattern + Jev Prompt-Injection Screening
+                                 │     └─ Contract Rules & Ad-vs-Contract Cross-Check
+                                 │
+                                 ├─▶ Fixed-Rule Risk Scorer (Python)
+                                 │     └─ Verdict + Score + Source Citations
+                                 │
+                                 └─▶ Multilingual Report + Privacy-Safe Handoff Summary
+```
 
 ---
 
 ## Key Features
 
-- **Safety Pre-Router (`detect_emergency_signal`)**: Immediately detects urgent distress (held passport, abuse, unpaid wages abroad) and routes to SLBFE `1989`, Sri Lankan Embassy Labour Sections, and Police/CID.
-- **Agency & License Verification (`lookup_agency`, `check_license_validity`)**: Fuzzy-matches agency names (English, Sinhala, Tamil, typos), detects **clone agencies** via phone-number mismatches, checks license expiry/suspension, and flags owner overlap with cancelled agencies.
-- **Vacancy, Fee & Scam Checks (`lookup_vacancy`, `check_fee`, `detect_scam_patterns`)**: Matches ads against approved SLBFE job orders, compares demanded fees against published SLBFE limits (with outdated-formula warnings), and flags common scam patterns.
-- **Contract Rules & Cross-Checking (`apply_contract_rules`, `cross_check_consistency`)**: Checks salary, working hours, illegal deductions, passport-retention clauses, and bait-and-switch mismatches between ads and contracts.
-- **Deterministic Risk Scoring (`calculate_risk_score`, `create_handoff_summary`)**: Computes verdicts from fixed rules in Python (never LLM guesses) and generates privacy-safe handoff summaries.
-- **Privacy by Design**: Images are resized/compressed and EXIF-stripped in memory (`preprocess_image`) and never stored on disk; no passport or NIC numbers are persisted.
+- **Safety Pre-Router (`detect_emergency_signal` + Jev Triage)**: Immediately detects urgent distress abroad (held passport, abuse, unpaid wages, trafficking) — including paraphrased Sinhala, Tamil, or English — and returns SLBFE `1989`, Embassy Labour Section, and Police/CID contacts without asking intake questions.
+- **Agency & Clone Detection (`lookup_agency`, `check_license_validity`)**: Fuzzy-matches agency names across English, Sinhala, and Tamil aliases, normalizes Sri Lankan phone numbers (`011...` / `+94...`), detects **clone agencies** (name matches, phone differs), checks license expiry/suspension, and flags owner overlap with cancelled agencies.
+- **Vacancy, Fee & Scam Checks (`lookup_vacancy`, `check_fee`, `detect_scam_patterns` + Jev Screen)**: Matches ads against approved SLBFE job orders, compares demanded fees in LKR against published maximums (with outdated-formula warnings), and screens for scam patterns and prompt-injection attempts.
+- **Contract Rules & Cross-Checking (`apply_contract_rules`, `cross_check_consistency`)**: Checks salary, daily working hours, illegal fee deductions, passport-retention clauses, unreadable pages, and bait-and-switch mismatches between ads and contracts.
+- **Deterministic Risk Scoring (`calculate_risk_score`, `create_handoff_summary`)**: Computes verdicts from fixed point rules in Python (`0–19` *No red flags found*, `20–49` *Check these points*, `50+` or critical override *High risk, do not pay or sign*, missing data *Could not verify*) and generates a privacy-safe handoff summary.
+- **Privacy by Design**: Uploaded images are resized/compressed and EXIF-stripped in memory (`preprocess_image`) and never saved to disk; no passport numbers or NICs are stored.
 
 ---
 
 ## Tech Stack
 
-- **Agent Framework**: Google ADK (`google-adk`) + Gemini (`google-genai`)
-- **Language / Tooling**: Python 3.12+, `uv`, Pydantic, `rapidfuzz`, Pillow, `pytest`
-- **Documentation**: See [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for the full architecture and function-by-function reference.
+| Layer | Technology |
+| :--- | :--- |
+| **Agent Framework** | Google ADK (`google-adk`) + Gemini (`google-genai`) |
+| **System-1 Decision Model** | Jev (`typesafe-sdk`) for fast emergency, intent, language, scam & injection gating |
+| **Core Language** | Python 3.12+ managed with `uv` |
+| **Validation & Matching** | Pydantic v2, `rapidfuzz`, Pillow |
+| **Testing** | `pytest` (25 unit & integration tests) |
+
+---
+
+## Project Structure
+
+```text
+├── docs/
+│   └── PROJECT_PLAN.md              # Full technical plan, architecture & function reference
+├── src/carrer_agent/
+│   ├── agent.py                     # Google ADK root_agent (safemigrate_checker)
+│   ├── models/schemas.py            # Pydantic models for records, findings, and verdicts
+│   ├── repositories/                # Repository interface + seeded SLBFE sample data
+│   └── tools/
+│       ├── adk_tools.py             # JSON-serializable ADK FunctionTool wrappers
+│       ├── agency.py                # Fuzzy agency matching, clone & license checks
+│       ├── contract.py              # Contract rule checker & ad-vs-contract cross-checker
+│       ├── jev_decisions.py         # Jev System-1 triage & scam/injection screening
+│       ├── preprocessing.py         # In-memory image resize & EXIF stripping
+│       ├── safety.py                # Emergency pre-router & official contact finder
+│       ├── scoring.py               # Fixed-rule risk scorer & handoff summary
+│       └── vacancy_fee.py           # Job order lookup, fee limit check & scam rules
+└── tests/                           # Pytest suite across all checkers and ADK tools
+```
 
 ---
 
 ## Quick Start
 
-1. **Install dependencies**
-   ```zsh
-   uv sync
-   ```
+### 1. Install dependencies
+```zsh
+uv sync
+```
 
-2. **Configure environment**
-   ```zsh
-   cp .env.example .env
-   # Add your GOOGLE_API_KEY in .env
-   ```
+### 2. Configure environment variables
+```zsh
+cp .env.example .env
+```
+Edit `.env` and add your keys:
+```env
+GOOGLE_API_KEY=your-gemini-api-key-here
+SAFEMIGRATE_MODEL=gemini-2.5-flash
 
-3. **Run the Google ADK Web UI**
-   ```zsh
-   uv run adk web src
-   ```
+# Optional: enables Jev System-1 triage & semantic scam/injection screening
+TYPESAFE_API_KEY=your-typesafe-api-key-here
+JEV_MODEL=jev-latest
+```
 
-4. **Run tests**
-   ```zsh
-   uv run pytest -v
-   ```
+### 3. Run the Google ADK Web UI
+```zsh
+uv run adk web src
+```
+Open the local URL printed in the terminal (usually `http://127.0.0.1:8000`) and select **`carrer_agent`**.
+
+### 4. Run in Terminal (CLI)
+```zsh
+uv run adk run src/carrer_agent
+```
+
+### 5. Run Tests
+```zsh
+uv run pytest -v
+```
+
+---
+
+## Example Prompts to Try
+
+- **Licensed agency:** *"Check Lanka Horizon agency, phone 0112345678."*
+- **Clone agency:** *"Check Lanka Horizon, phone 0779999999."*
+- **Fee & scam check:** *"They want 250,000 LKR for a UAE Hospitality job and asked me to pay via eZ Cash today."*
+- **Emergency Help Mode:** *"I am in UAE and my sponsor took my passport and is not paying me."*
+
+---
+
+## Documentation
+
+See [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for the complete SafeMigrate design, data model, evaluation plan, and function-by-function documentation.
