@@ -25,24 +25,6 @@ services:
       timeout: 3s
       retries: 5
 
-  jaeger:
-    image: jaegertracing/all-in-one:latest
-    ports:
-      - "16686:16686"
-    environment:
-      COLLECTOR_OTLP_ENABLED: "true"
-
-  otel-collector:
-    image: otel/opentelemetry-collector-contrib:latest
-    command: ["--config=/etc/otelcol-contrib/config.yaml"]
-    volumes:
-      - ./config/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
-    ports:
-      - "4317:4317"
-      - "4318:4318"
-    depends_on:
-      - jaeger
-
   safemigrate-api:
     build: .
     env_file:
@@ -50,10 +32,6 @@ services:
     environment:
       SAFEMIGRATE_DATABASE_URL: postgresql+psycopg://safemigrate:safemigrate_dev_password@postgres:5432/safemigrate
       REDIS_URL: redis://redis:6379/0
-      AMP_OTEL_ENDPOINT: ${AMP_OTEL_ENDPOINT:-http://otel-collector:4318}
-      AMP_AGENT_API_KEY: ${AMP_AGENT_API_KEY:-}
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
-      WSO2_AGENT_ID: safemigrate-checker
     ports:
       - "8000:8000"
     depends_on:
@@ -61,8 +39,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      otel-collector:
-        condition: service_started
 
   safemigrate-a2a:
     build: .
@@ -72,8 +48,6 @@ services:
     environment:
       SAFEMIGRATE_DATABASE_URL: postgresql+psycopg://safemigrate:safemigrate_dev_password@postgres:5432/safemigrate
       REDIS_URL: redis://redis:6379/0
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
-      WSO2_AGENT_ID: safemigrate-agency-a2a
     ports:
       - "8001:8001"
     depends_on:
