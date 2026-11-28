@@ -1,0 +1,296 @@
+"""Sample SLBFE-style seed data for MVP development and evaluation.
+
+Note: These sample records are structured after public SLBFE fields so the
+checkers and tests work before live SLBFE ingestion is connected.
+"""
+
+from datetime import date
+
+from carrer_agent.models.schemas import (
+    AgencyOwnerEvent,
+    AgencyRecord,
+    CountryContractRule,
+    FeeLimitRecord,
+    JobOrderRecord,
+    OfficialContact,
+)
+
+SLBFE_AGENCY_SOURCE = "https://www.slbfe.lk/licensed-recruitment-agencies-in-sri-lanka"
+SLBFE_CHARTER_SOURCE = "https://www.slbfe.lk/citizen-charter-of-the-slbfe/"
+SLBFE_COMPLAINT_SOURCE = "https://www.slbfe.lk/complaint-management/"
+
+SEED_AGENCIES: list[AgencyRecord] = [
+    AgencyRecord(
+        id="ag-001",
+        name="Lanka Horizon Foreign Employment Agency (Pvt) Ltd",
+        aliases=["Lanka Horizon", "ලංකා හොරයිසන්", "Lanka Horizen"],
+        license_no="SLBFE-2410",
+        status="active",
+        issued_on=date(2026, 2, 1),
+        expires_on=date(2027, 2, 1),
+        address="No. 45, Galle Road, Colombo 03",
+        phones=["+94112345678", "+94771234567"],
+        email="info@lankahorizon.lk",
+        owners=["Nimal Perera", "Kamala Jayasinghe"],
+        source_url=SLBFE_AGENCY_SOURCE,
+        last_updated=date(2026, 11, 20),
+    ),
+    AgencyRecord(
+        id="ag-002",
+        name="Serendib Gulf Manpower Services",
+        aliases=["Serendib Gulf", "සෙරන්ඩිබ් ගල්ෆ්", "Serendib Manpower"],
+        license_no="SLBFE-1984",
+        status="active",
+        issued_on=date(2026, 4, 15),
+        expires_on=date(2027, 4, 15),
+        address="No. 112, Kandy Road, Kurunegala",
+        phones=["+94372223344", "+94719988776"],
+        email="contact@serendibgulf.lk",
+        owners=["Ruwan Bandara"],
+        source_url=SLBFE_AGENCY_SOURCE,
+        last_updated=date(2026, 11, 20),
+    ),
+    AgencyRecord(
+        id="ag-003",
+        name="Pearl Island Overseas Careers",
+        aliases=["Pearl Island", "පර්ල් අයිලන්ඩ්"],
+        license_no="SLBFE-1502",
+        status="expired",
+        issued_on=date(2024, 9, 1),
+        expires_on=date(2025, 9, 1),
+        address="No. 18, Station Road, Negombo",
+        phones=["+94312233445"],
+        owners=["Sunil Fernando"],
+        source_url=SLBFE_AGENCY_SOURCE,
+        last_updated=date(2026, 11, 20),
+    ),
+    AgencyRecord(
+        id="ag-004",
+        name="Emerald Star Recruitment Agency",
+        aliases=["Emerald Star"],
+        license_no="SLBFE-1190",
+        status="suspended",
+        issued_on=date(2025, 1, 10),
+        expires_on=date(2026, 1, 10),
+        address="No. 88, Maradana Road, Colombo 10",
+        phones=["+94112699887"],
+        owners=["Ajith Kumara"],
+        source_url=SLBFE_AGENCY_SOURCE,
+        last_updated=date(2026, 11, 20),
+    ),
+    AgencyRecord(
+        id="ag-005",
+        name="New Dawn Global Recruiters",
+        aliases=["New Dawn"],
+        license_no="SLBFE-3011",
+        status="active",
+        issued_on=date(2026, 6, 1),
+        expires_on=date(2027, 6, 1),
+        address="No. 72, High Level Road, Nugegoda",
+        phones=["+94112811223"],
+        owners=["Rohan Wijesinghe"],
+        source_url=SLBFE_AGENCY_SOURCE,
+        last_updated=date(2026, 11, 20),
+    ),
+]
+
+SEED_OWNER_EVENTS: list[AgencyOwnerEvent] = [
+    AgencyOwnerEvent(
+        agency_id="ag-900",
+        agency_name="Golden Gate Overseas (Cancelled)",
+        owner_name="Rohan Wijesinghe",
+        event_type="cancelled",
+        event_date=date(2023, 8, 14),
+        source_url=SLBFE_AGENCY_SOURCE,
+    ),
+    AgencyOwnerEvent(
+        agency_id="ag-004",
+        agency_name="Emerald Star Recruitment Agency",
+        owner_name="Ajith Kumara",
+        event_type="suspended",
+        event_date=date(2026, 5, 10),
+        source_url=SLBFE_AGENCY_SOURCE,
+    ),
+]
+
+SEED_JOB_ORDERS: list[JobOrderRecord] = [
+    JobOrderRecord(
+        id="jo-001",
+        agency_id="ag-001",
+        foreign_employer="Al Noor Hospitality LLC",
+        country="UAE",
+        job_category="Hospitality",
+        positions=25,
+        approved_on=date(2026, 10, 10),
+        source_url=SLBFE_AGENCY_SOURCE,
+        last_updated=date(2026, 11, 20),
+    ),
+    JobOrderRecord(
+        id="jo-002",
+        agency_id="ag-002",
+        foreign_employer="DesertBuild Contracting Co.",
+        country="Saudi Arabia",
+        job_category="Construction",
+        positions=40,
+        approved_on=date(2026, 9, 25),
+        source_url=SLBFE_AGENCY_SOURCE,
+        last_updated=date(2026, 11, 20),
+    ),
+    JobOrderRecord(
+        id="jo-003",
+        agency_id="ag-001",
+        foreign_employer="Doha Facilities Management",
+        country="Qatar",
+        job_category="Cleaning",
+        positions=15,
+        approved_on=date(2026, 10, 1),
+        source_url=SLBFE_AGENCY_SOURCE,
+        last_updated=date(2026, 11, 20),
+    ),
+]
+
+SEED_FEE_LIMITS: list[FeeLimitRecord] = [
+    FeeLimitRecord(
+        country="UAE",
+        job_category="Hospitality",
+        max_fee_lkr=95000.0,
+        effective_date=date(2000, 1, 1),
+        source_url=SLBFE_CHARTER_SOURCE,
+        note="Published formula dates from 2000; confirm current approved fee with SLBFE 1989.",
+    ),
+    FeeLimitRecord(
+        country="UAE",
+        job_category="Domestic Work",
+        max_fee_lkr=0.0,
+        effective_date=date(2022, 6, 1),
+        source_url=SLBFE_CHARTER_SOURCE,
+        note="Domestic worker recruitment fees are generally borne by the employer.",
+    ),
+    FeeLimitRecord(
+        country="Saudi Arabia",
+        job_category="Construction",
+        max_fee_lkr=110000.0,
+        effective_date=date(2000, 1, 1),
+        source_url=SLBFE_CHARTER_SOURCE,
+        note="Published formula dates from 2000; confirm current approved fee with SLBFE 1989.",
+    ),
+    FeeLimitRecord(
+        country="Qatar",
+        job_category="Cleaning",
+        max_fee_lkr=85000.0,
+        effective_date=date(2000, 1, 1),
+        source_url=SLBFE_CHARTER_SOURCE,
+        note="Published formula dates from 2000; confirm current approved fee with SLBFE 1989.",
+    ),
+    FeeLimitRecord(
+        country="Kuwait",
+        job_category="Domestic Work",
+        max_fee_lkr=0.0,
+        effective_date=date(2022, 6, 1),
+        source_url=SLBFE_CHARTER_SOURCE,
+        note="Domestic worker recruitment fees are generally borne by the employer.",
+    ),
+]
+
+SEED_CONTRACT_RULES: list[CountryContractRule] = [
+    CountryContractRule(
+        id="rule-uae-hours",
+        country="UAE",
+        rule_type="max_daily_hours",
+        description="Standard daily working hours should not exceed 8 hours without overtime.",
+        max_daily_hours=8.0,
+        source_url="https://www.slbfe.lk/",
+    ),
+    CountryContractRule(
+        id="rule-sa-hours",
+        country="Saudi Arabia",
+        rule_type="max_daily_hours",
+        description="Standard daily working hours should not exceed 8 hours without overtime.",
+        max_daily_hours=8.0,
+        source_url="https://www.slbfe.lk/",
+    ),
+    CountryContractRule(
+        id="rule-qa-hours",
+        country="Qatar",
+        rule_type="max_daily_hours",
+        description="Standard daily working hours should not exceed 8 hours without overtime.",
+        max_daily_hours=8.0,
+        source_url="https://www.slbfe.lk/",
+    ),
+    CountryContractRule(
+        id="rule-kw-hours",
+        country="Kuwait",
+        rule_type="max_daily_hours",
+        description="Standard daily working hours should not exceed 8 hours without overtime.",
+        max_daily_hours=8.0,
+        source_url="https://www.slbfe.lk/",
+    ),
+]
+
+SEED_CONTACTS: list[OfficialContact] = [
+    OfficialContact(
+        id="contact-slbfe-1989",
+        body="Sri Lanka Bureau of Foreign Employment (SLBFE)",
+        purpose="24-hour hotline for agency verification, fee checks, and complaints",
+        situations=[
+            "verify_agency",
+            "report_scam",
+            "fee_dispute",
+            "contract_check",
+            "abroad_distress",
+            "passport_held_abroad",
+        ],
+        phone="1989",
+        url=SLBFE_COMPLAINT_SOURCE,
+        language_support=["si", "ta", "en"],
+    ),
+    OfficialContact(
+        id="contact-cid-trafficking",
+        body="Sri Lanka Police / CID Anti-Human Trafficking Unit",
+        purpose="Criminal escalation for passport confiscation, forced labour, or trafficking",
+        situations=["passport_held_abroad", "trafficking", "abroad_distress"],
+        phone="119 / +94112422176",
+        url="https://www.police.lk/",
+        language_support=["si", "ta", "en"],
+    ),
+    OfficialContact(
+        id="contact-embassy-uae",
+        body="Sri Lanka Embassy / Consulate Labour Section (UAE)",
+        purpose="Emergency assistance and contract authentication for workers in the UAE",
+        situations=["abroad_distress", "passport_held_abroad", "unpaid_wages"],
+        country="UAE",
+        phone="+97126316444",
+        url="https://www.slbfe.lk/",
+        language_support=["si", "ta", "en"],
+    ),
+    OfficialContact(
+        id="contact-embassy-sa",
+        body="Sri Lanka Embassy Labour Section (Saudi Arabia - Riyadh)",
+        purpose="Emergency assistance and contract authentication for workers in Saudi Arabia",
+        situations=["abroad_distress", "passport_held_abroad", "unpaid_wages"],
+        country="Saudi Arabia",
+        phone="+966114606906",
+        url="https://www.slbfe.lk/",
+        language_support=["si", "ta", "en"],
+    ),
+    OfficialContact(
+        id="contact-embassy-kw",
+        body="Sri Lanka Embassy Labour Section (Kuwait)",
+        purpose="Emergency assistance for workers in Kuwait",
+        situations=["abroad_distress", "passport_held_abroad", "unpaid_wages"],
+        country="Kuwait",
+        phone="+96524831731",
+        url="https://www.slbfe.lk/",
+        language_support=["si", "ta", "en"],
+    ),
+    OfficialContact(
+        id="contact-embassy-qa",
+        body="Sri Lanka Embassy Labour Section (Qatar)",
+        purpose="Emergency assistance for workers in Qatar",
+        situations=["abroad_distress", "passport_held_abroad", "unpaid_wages"],
+        country="Qatar",
+        phone="+97444677627",
+        url="https://www.slbfe.lk/",
+        language_support=["si", "ta", "en"],
+    ),
+]
