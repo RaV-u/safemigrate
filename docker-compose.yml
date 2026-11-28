@@ -15,29 +15,16 @@ services:
       timeout: 5s
       retries: 5
 
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-
   safemigrate-api:
     build: .
     env_file:
       - .env
     environment:
       SAFEMIGRATE_DATABASE_URL: postgresql+psycopg://safemigrate:safemigrate_dev_password@postgres:5432/safemigrate
-      REDIS_URL: redis://redis:6379/0
     ports:
       - "8000:8000"
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
 
   safemigrate-a2a:
@@ -47,13 +34,10 @@ services:
       - .env
     environment:
       SAFEMIGRATE_DATABASE_URL: postgresql+psycopg://safemigrate:safemigrate_dev_password@postgres:5432/safemigrate
-      REDIS_URL: redis://redis:6379/0
     ports:
       - "8001:8001"
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
 
 volumes:
