@@ -9,7 +9,7 @@ directly into `calculate_risk_score_tool`.
 from typing import Any, Optional
 
 from carrer_agent.models.schemas import ContractExtractionResult, Finding, SeverityLevel
-from carrer_agent.repositories import InMemorySafeMigrateRepository, SafeMigrateRepository
+from carrer_agent.repositories import SafeMigrateRepository, get_repository
 from carrer_agent.repositories.seed_data import (
     SLBFE_AGENCY_SOURCE,
     SLBFE_CHARTER_SOURCE,
@@ -28,7 +28,7 @@ from carrer_agent.tools.vacancy_fee import (
     lookup_vacancy,
 )
 
-_DEFAULT_REPO: SafeMigrateRepository = InMemorySafeMigrateRepository()
+_DEFAULT_REPO: SafeMigrateRepository = get_repository()
 _VALID_SEVERITIES: set[str] = {"info", "warning", "high", "critical"}
 
 
