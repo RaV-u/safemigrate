@@ -52,10 +52,15 @@ def _is_rate_limit_or_quota_error(error: Exception) -> bool:
 
 
 def select_primary_model() -> Union[str, LiteLlm]:
-    """Select Gemini by default, or Mistral via LiteLlm if configured/preferred."""
+    """Select Gemini by default, or Groq/Mistral via LiteLlm if configured/preferred."""
     provider = os.getenv("SAFEMIGRATE_PROVIDER", "").strip().lower()
     has_google = bool(os.getenv("GOOGLE_API_KEY", "").strip())
+    has_groq = bool(os.getenv("GROQ_API_KEY", "").strip())
     has_mistral = bool(os.getenv("MISTRAL_API_KEY", "").strip())
+
+    if provider == "groq" or (not has_google and has_groq):
+        groq_model = os.getenv("SAFEMIGRATE_GROQ_MODEL", "groq/openai/gpt-oss-120b")
+        return LiteLlm(model=groq_model)
 
     if provider == "mistral" or (not has_google and has_mistral):
         fallback_model = os.getenv("SAFEMIGRATE_FALLBACK_MODEL", "mistral/mistral-small-latest")
@@ -64,25 +69,39 @@ def select_primary_model() -> Union[str, LiteLlm]:
     return os.getenv("SAFEMIGRATE_MODEL", "gemini-2.5-flash")
 
 
+def _select_fallback_model_name() -> Optional[str]:
+    """Pick the first configured fallback model (Groq first, then Mistral)."""
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    if groq_key and groq_key != "your-groq-api-key-here":
+        return os.getenv("SAFEMIGRATE_GROQ_MODEL", "groq/openai/gpt-oss-120b")
+
+    mistral_key = os.getenv("MISTRAL_API_KEY", "").strip()
+    if mistral_key and mistral_key != "your-mistral-api-key-here":
+        return os.getenv("SAFEMIGRATE_FALLBACK_MODEL", "mistral/mistral-small-latest")
+
+    return None
+
+
 async def mistral_fallback_on_model_error(
     callback_context: Context,
     llm_request: LlmRequest,
     error: Exception,
     fallback_llm: Optional[Any] = None,
 ) -> Optional[LlmResponse]:
-    """Fall back to Mistral AI via LiteLLM when Gemini hits rate limits."""
+    """Fall back to Groq or Mistral via LiteLLM when Gemini hits rate limits."""
     _ = callback_context
     if not _is_rate_limit_or_quota_error(error):
         return None
 
-    mistral_key = os.getenv("MISTRAL_API_KEY", "").strip()
-    fallback_model = os.getenv("SAFEMIGRATE_FALLBACK_MODEL", "mistral/mistral-small-latest")
+    fallback_model = os.getenv("SAFEMIGRATE_FALLBACK_MODEL", "").strip() or _select_fallback_model_name()
     if fallback_llm is None:
-        if not mistral_key or mistral_key == "your-mistral-api-key-here":
+        selected = _select_fallback_model_name()
+        if selected is None:
             return None
+        fallback_model = selected
         fallback_llm = LiteLlm(model=fallback_model)
 
-    # Ensure the forwarded request targets the Mistral model rather than Gemini.
+    # Ensure the forwarded request targets the fallback model rather than Gemini.
     fallback_request = llm_request.model_copy(update={"model": fallback_model})
     async for response in fallback_llm.generate_content_async(fallback_request, stream=False):
         return response
