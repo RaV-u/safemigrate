@@ -58,7 +58,7 @@ def select_primary_model() -> Union[str, LiteLlm]:
     has_mistral = bool(os.getenv("MISTRAL_API_KEY", "").strip())
 
     if provider == "mistral" or (not has_google and has_mistral):
-        fallback_model = os.getenv("SAFEMIGRATE_FALLBACK_MODEL", "mistral/mistral-large-latest")
+        fallback_model = os.getenv("SAFEMIGRATE_FALLBACK_MODEL", "mistral/mistral-small-latest")
         return LiteLlm(model=fallback_model)
 
     return os.getenv("SAFEMIGRATE_MODEL", "gemini-2.5-flash")
@@ -76,7 +76,7 @@ async def mistral_fallback_on_model_error(
         return None
 
     mistral_key = os.getenv("MISTRAL_API_KEY", "").strip()
-    fallback_model = os.getenv("SAFEMIGRATE_FALLBACK_MODEL", "mistral/mistral-large-latest")
+    fallback_model = os.getenv("SAFEMIGRATE_FALLBACK_MODEL", "mistral/mistral-small-latest")
     if fallback_llm is None:
         if not mistral_key or mistral_key == "your-mistral-api-key-here":
             return None

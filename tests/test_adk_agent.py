@@ -72,7 +72,7 @@ def test_select_primary_model_uses_mistral_when_google_missing(monkeypatch) -> N
     monkeypatch.delenv("SAFEMIGRATE_PROVIDER", raising=False)
     monkeypatch.setenv("MISTRAL_API_KEY", "test-key")
     model = select_primary_model()
-    assert getattr(model, "model", None) == "mistral/mistral-large-latest"
+    assert getattr(model, "model", None) == "mistral/mistral-small-latest"
 
 
 def test_mistral_fallback_on_rate_limit_error() -> None:
