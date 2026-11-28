@@ -2,12 +2,18 @@
 
 Each function accepts plain JSON-serializable arguments and returns a dict so
 Gemini via Google ADK can invoke them reliably without hallucinating facts.
+Every checker tool also returns a deterministic `findings` list ready to pass
+directly into `calculate_risk_score_tool`.
 """
 
-from typing import Optional
+from typing import Any, Optional
 
-from carrer_agent.models.schemas import ContractExtractionResult, Finding
+from carrer_agent.models.schemas import ContractExtractionResult, Finding, SeverityLevel
 from carrer_agent.repositories import InMemorySafeMigrateRepository, SafeMigrateRepository
+from carrer_agent.repositories.seed_data import (
+    SLBFE_AGENCY_SOURCE,
+    SLBFE_CHARTER_SOURCE,
+)
 from carrer_agent.tools.agency import check_license_validity, lookup_agency
 from carrer_agent.tools.contract import apply_contract_rules
 from carrer_agent.tools.safety import detect_emergency_signal, find_contact
@@ -19,6 +25,40 @@ from carrer_agent.tools.vacancy_fee import (
 )
 
 _DEFAULT_REPO: SafeMigrateRepository = InMemorySafeMigrateRepository()
+_VALID_SEVERITIES: set[str] = {"info", "warning", "high", "critical"}
+
+
+def _coerce_finding(item: dict[str, Any]) -> Finding:
+    """Safely coerce a finding dict into a valid Finding model."""
+    raw_severity = str(item.get("severity", "warning")).strip().lower()
+    severity: SeverityLevel = (
+        raw_severity if raw_severity in _VALID_SEVERITIES else "warning"  # type: ignore[assignment]
+    )
+
+    raw_points = item.get("points", 0)
+    if isinstance(raw_points, int):
+        points = raw_points
+    elif isinstance(raw_points, float):
+        points = int(raw_points)
+    else:
+        points = 0
+
+    evidence = item.get("evidence_text")
+    if not evidence:
+        if isinstance(raw_points, list):
+            evidence = "; ".join(str(x) for x in raw_points)
+        else:
+            evidence = str(item.get("description") or item.get("label") or "Unspecified finding.")
+
+    return Finding(
+        checker=str(item.get("checker") or "general"),
+        label=str(item.get("label") or "unspecified_finding"),
+        severity=severity,
+        points=points,
+        evidence_text=str(evidence),
+        source_url=str(item.get("source_url") or SLBFE_AGENCY_SOURCE),
+        source_date=str(item["source_date"]) if item.get("source_date") else None,
+    )
 
 
 def check_emergency_signal_tool(message_text: str, language: str = "en") -> dict:
@@ -52,11 +92,84 @@ def lookup_agency_tool(
 
     Returns:
         Dict with match_status, official_name, license_no, status,
-        phone_mismatch (clone detection), owner_overlap_warning, and source_url.
+        phone_mismatch (clone detection), owner_overlap_warning, source_url,
+        and deterministic `findings` ready for `calculate_risk_score_tool`.
     """
-    return lookup_agency(_DEFAULT_REPO, name=name, phone=phone, address=address).model_dump(
-        mode="json"
-    )
+    res = lookup_agency(_DEFAULT_REPO, name=name, phone=phone, address=address)
+    findings: list[Finding] = []
+    source_date = res.last_updated.isoformat() if res.last_updated else None
+    source_url = res.source_url or SLBFE_AGENCY_SOURCE
+
+    if res.match_status == "not_found":
+        findings.append(
+            Finding(
+                checker="agency",
+                label="agency_not_found",
+                severity="high",
+                points=40,
+                evidence_text=(
+                    f"Agency '{name or phone or 'unknown'}' was not found on the official SLBFE list."
+                ),
+                source_url=SLBFE_AGENCY_SOURCE,
+            )
+        )
+    else:
+        if res.phone_mismatch:
+            findings.append(
+                Finding(
+                    checker="agency",
+                    label="clone_agency_phone_mismatch",
+                    severity="critical",
+                    points=50,
+                    evidence_text=(
+                        f"Name resembles '{res.official_name}' ({res.license_no}), "
+                        f"but the phone number does not match official SLBFE records "
+                        f"({', '.join(res.official_phones)})."
+                    ),
+                    source_url=source_url,
+                    source_date=source_date,
+                )
+            )
+        if res.status in ("suspended", "cancelled"):
+            findings.append(
+                Finding(
+                    checker="agency",
+                    label="agency_suspended_or_cancelled",
+                    severity="critical",
+                    points=60,
+                    evidence_text=f"Agency '{res.official_name}' license status is {res.status}.",
+                    source_url=source_url,
+                    source_date=source_date,
+                )
+            )
+        elif res.status == "expired":
+            findings.append(
+                Finding(
+                    checker="agency",
+                    label="agency_license_expired",
+                    severity="high",
+                    points=30,
+                    evidence_text=f"Agency '{res.official_name}' license has expired.",
+                    source_url=source_url,
+                    source_date=source_date,
+                )
+            )
+        if res.owner_overlap_warning:
+            findings.append(
+                Finding(
+                    checker="agency",
+                    label="cancelled_owner_overlap",
+                    severity="high",
+                    points=40,
+                    evidence_text=res.owner_overlap_warning,
+                    source_url=source_url,
+                    source_date=source_date,
+                )
+            )
+
+    data = res.model_dump(mode="json")
+    data["findings"] = [f.model_dump(mode="json") for f in findings]
+    return data
 
 
 def check_license_validity_tool(agency_id: str) -> dict:
@@ -66,12 +179,42 @@ def check_license_validity_tool(agency_id: str) -> dict:
         agency_id: The agency_id returned by lookup_agency_tool.
 
     Returns:
-        Dict with status, issued_on, expires_on, days_until_expiry, and source_url.
+        Dict with status, issued_on, expires_on, days_until_expiry, source_url,
+        and `findings`.
     """
     res = check_license_validity(_DEFAULT_REPO, agency_id=agency_id)
     if res is None:
-        return {"found": False, "agency_id": agency_id}
-    return {"found": True, **res.model_dump(mode="json")}
+        return {"found": False, "agency_id": agency_id, "findings": []}
+
+    findings: list[Finding] = []
+    if res.status in ("suspended", "cancelled"):
+        findings.append(
+            Finding(
+                checker="license",
+                label="license_suspended_or_cancelled",
+                severity="critical",
+                points=60,
+                evidence_text=f"License status is {res.status} (expired/updated {res.expires_on}).",
+                source_url=res.source_url,
+                source_date=res.last_updated.isoformat(),
+            )
+        )
+    elif res.status == "expired":
+        findings.append(
+            Finding(
+                checker="license",
+                label="license_expired",
+                severity="high",
+                points=30,
+                evidence_text=f"License expired on {res.expires_on.isoformat()}.",
+                source_url=res.source_url,
+                source_date=res.last_updated.isoformat(),
+            )
+        )
+
+    data = {"found": True, **res.model_dump(mode="json")}
+    data["findings"] = [f.model_dump(mode="json") for f in findings]
+    return data
 
 
 def lookup_vacancy_tool(
@@ -89,15 +232,32 @@ def lookup_vacancy_tool(
         agency_id: Optional matched SLBFE agency ID.
 
     Returns:
-        Dict with found flag, matched_job_orders, source_url, and last_updated.
+        Dict with found flag, matched_job_orders, source_url, last_updated, and `findings`.
     """
-    return lookup_vacancy(
+    res = lookup_vacancy(
         _DEFAULT_REPO,
         country=country,
         job_title=job_title,
         employer=employer,
         agency_id=agency_id,
-    ).model_dump(mode="json")
+    )
+    findings: list[Finding] = []
+    if not res.found:
+        findings.append(
+            Finding(
+                checker="vacancy",
+                label="vacancy_not_found",
+                severity="warning",
+                points=25,
+                evidence_text=(
+                    f"No approved SLBFE job order found for '{job_title}' in {country}."
+                ),
+                source_url=SLBFE_AGENCY_SOURCE,
+            )
+        )
+    data = res.model_dump(mode="json")
+    data["findings"] = [f.model_dump(mode="json") for f in findings]
+    return data
 
 
 def check_fee_tool(country: str, job_category: str, amount_lkr: float) -> dict:
@@ -110,14 +270,34 @@ def check_fee_tool(country: str, job_category: str, amount_lkr: float) -> dict:
 
     Returns:
         Dict with status ('within_limit', 'above_limit', 'could_not_verify'),
-        max_fee_lkr, difference_lkr, effective_date, outdated_warning, and source_url.
+        max_fee_lkr, difference_lkr, effective_date, outdated_warning, source_url,
+        and `findings`.
     """
-    return check_fee(
+    res = check_fee(
         _DEFAULT_REPO,
         country=country,
         job_category=job_category,
         amount_lkr=amount_lkr,
-    ).model_dump(mode="json")
+    )
+    findings: list[Finding] = []
+    if res.status == "above_limit":
+        findings.append(
+            Finding(
+                checker="fee",
+                label="fee_above_limit",
+                severity="high",
+                points=30,
+                evidence_text=(
+                    f"Demanded fee ({amount_lkr:,.0f} LKR) exceeds published maximum "
+                    f"({res.max_fee_lkr:,.0f} LKR, effective {res.effective_date})."
+                ),
+                source_url=res.source_url or SLBFE_CHARTER_SOURCE,
+                source_date=res.effective_date.isoformat() if res.effective_date else None,
+            )
+        )
+    data = res.model_dump(mode="json")
+    data["findings"] = [f.model_dump(mode="json") for f in findings]
+    return data
 
 
 def detect_scam_patterns_tool(text: str) -> dict:
@@ -127,7 +307,7 @@ def detect_scam_patterns_tool(text: str) -> dict:
         text: Raw advertisement or chat text.
 
     Returns:
-        Dict with findings list containing label, severity, points, and evidence_text.
+        Dict with `findings` list containing label, severity, points, and evidence_text.
     """
     findings = detect_scam_patterns(text)
     return {"findings": [f.model_dump(mode="json") for f in findings]}
@@ -154,7 +334,7 @@ def check_contract_terms_tool(
         unreadable_pages: List of page numbers that were too blurry to read.
 
     Returns:
-        Dict with findings list and missing_key_data flag.
+        Dict with `findings` list and `missing_key_data` flag.
     """
     contract = ContractExtractionResult(
         country=country,
@@ -173,10 +353,14 @@ def check_contract_terms_tool(
 
 
 def calculate_risk_score_tool(
-    findings: list[dict],
+    findings: Optional[list[dict[str, Any]]] = None,
     missing_key_data: bool = False,
 ) -> dict:
     """Compute the final deterministic verdict from collected findings.
+
+    Pass the exact `findings` dicts returned by `lookup_agency_tool`,
+    `check_license_validity_tool`, `lookup_vacancy_tool`, `check_fee_tool`,
+    `detect_scam_patterns_tool`, and `check_contract_terms_tool`.
 
     Args:
         findings: List of finding dicts returned by the checker tools.
@@ -185,7 +369,7 @@ def calculate_risk_score_tool(
     Returns:
         Dict with verdict, score, critical_override, and findings.
     """
-    parsed = [Finding.model_validate(item) for item in findings]
+    parsed = [_coerce_finding(item) for item in (findings or [])]
     return calculate_risk_score(parsed, missing_key_data=missing_key_data).model_dump(
         mode="json"
     )
