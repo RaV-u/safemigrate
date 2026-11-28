@@ -16,6 +16,10 @@ from carrer_agent.repositories.seed_data import (
 )
 from carrer_agent.tools.agency import check_license_validity, lookup_agency
 from carrer_agent.tools.contract import apply_contract_rules
+from carrer_agent.tools.jev_decisions import (
+    jev_screen_scam_signals,
+    jev_triage_message,
+)
 from carrer_agent.tools.safety import detect_emergency_signal, find_contact
 from carrer_agent.tools.scoring import calculate_risk_score, create_handoff_summary
 from carrer_agent.tools.vacancy_fee import (
@@ -64,18 +68,34 @@ def _coerce_finding(item: dict[str, Any]) -> Finding:
 def check_emergency_signal_tool(message_text: str, language: str = "en") -> dict:
     """Check if a worker message indicates an urgent emergency abroad.
 
-    Call this FIRST on every user message. If is_emergency is True, skip normal
-    intake and immediately provide official emergency contacts.
+    Combines fast deterministic keyword rules with Jev System-1 classification
+    (when TYPESAFE_API_KEY is configured) to catch paraphrased distress, plus
+    intent and language triage. Call this FIRST on every user message.
 
     Args:
         message_text: The worker's message text.
         language: Language code ('si', 'ta', or 'en').
 
     Returns:
-        Dict with is_emergency, situation_type, and matched_signals.
+        Dict with is_emergency, situation_type, matched_signals, intent,
+        detected_language, and used_jev.
     """
     lang = language if language in ("si", "ta", "en") else "en"
-    return detect_emergency_signal(message_text, language=lang).model_dump()
+    keyword_res = detect_emergency_signal(message_text, language=lang)
+    jev_res = jev_triage_message(message_text)
+
+    is_emergency = keyword_res.is_emergency or jev_res.is_emergency
+    situation_type = keyword_res.situation_type or jev_res.emergency_type
+
+    return {
+        "is_emergency": is_emergency,
+        "situation_type": situation_type,
+        "matched_signals": keyword_res.matched_signals,
+        "intent": jev_res.intent,
+        "detected_language": jev_res.language if jev_res.used_jev else lang,
+        "used_jev": jev_res.used_jev,
+        "emergency_probability": jev_res.emergency_probability,
+    }
 
 
 def lookup_agency_tool(
@@ -303,14 +323,23 @@ def check_fee_tool(country: str, job_category: str, amount_lkr: float) -> dict:
 def detect_scam_patterns_tool(text: str) -> dict:
     """Scan job ad or chat text for known recruitment scam patterns.
 
+    Combines deterministic regex/keyword rules with Jev System-1 semantic
+    scam and prompt-injection screening (when TYPESAFE_API_KEY is configured).
+
     Args:
         text: Raw advertisement or chat text.
 
     Returns:
-        Dict with `findings` list containing label, severity, points, and evidence_text.
+        Dict with `findings` list and `prompt_injection_detected` flag.
     """
     findings = detect_scam_patterns(text)
-    return {"findings": [f.model_dump(mode="json") for f in findings]}
+    jev_screen = jev_screen_scam_signals(text)
+    combined = [*findings, *jev_screen.findings]
+    return {
+        "findings": [f.model_dump(mode="json") for f in combined],
+        "prompt_injection_detected": jev_screen.prompt_injection_detected,
+        "used_jev": jev_screen.used_jev,
+    }
 
 
 def check_contract_terms_tool(
