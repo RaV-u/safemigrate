@@ -2,7 +2,7 @@
 
 from typing import Any, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from carrer_agent.ingestion import ingest_slbfe_all
@@ -65,6 +65,16 @@ def create_app(repository: Optional[SafeMigrateRepository] = None) -> FastAPI:
     )
     repo = repository or get_repository()
     configure_tracing()
+
+    @app.middleware("http")
+    async def otel_request_middleware(request: Request, call_next: Any) -> Any:
+        with trace_agent_step(
+            f"{request.method} {request.url.path}",
+            {"http.method": request.method, "http.target": request.url.path},
+        ) as span:
+            response = await call_next(request)
+            span.set_attribute("http.status_code", response.status_code)
+            return response
 
     @app.get("/health")
     def health() -> dict[str, str]:
