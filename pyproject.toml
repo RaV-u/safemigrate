@@ -1,0 +1,18 @@
+[project]
+name = "carrer-agent"
+version = "0.1.0"
+description = "Carrier Agent"
+authors = [
+    { name = "kavix", email = "kavix@yahoo.com" }
+]
+requires-python = ">=3.9"
+dependencies = [
+    "google-adk",
+]
+
+[project.scripts]
+carrer-agent = "carrer_agent:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
