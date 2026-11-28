@@ -203,3 +203,49 @@ Every capability is split into **AI/LLM tasks** (reading images, understanding i
    - `repositories/` (swappable data layer with seed JSON/SQLite or Supabase)
    - `models/` (Pydantic schemas for findings, verdicts, and extractions)
 3. **Test immediately with `adk web`** using a small seeded SLBFE sample dataset (10 agencies, 10 job orders, fee limits for UAE/Saudi/Kuwait/Qatar).
+
+---
+
+## 7. How to Run & Test Locally
+
+### Prerequisites
+- Python `3.12+` and [`uv`](https://docs.astral.sh/uv/)
+- A Google Gemini API key (`GOOGLE_API_KEY`)
+
+### 1. Install Dependencies
+```zsh
+uv sync
+```
+
+### 2. Configure Environment Variables
+```zsh
+cp .env.example .env
+```
+Open `.env` and set your API key (and optionally change the model):
+```env
+GOOGLE_API_KEY=your-gemini-api-key-here
+SAFEMIGRATE_MODEL=gemini-2.5-flash
+```
+
+### 3. Run the Interactive Google ADK Web UI
+```zsh
+uv run adk web src
+```
+Then open the local URL printed in the terminal (usually `http://127.0.0.1:8000`) and select **`carrer_agent`** (`safemigrate_checker`).
+
+### 4. Run in Terminal (CLI Mode)
+```zsh
+uv run adk run src/carrer_agent
+```
+
+### 5. Run the Automated Test Suite
+```zsh
+uv run pytest -v
+```
+
+### Example Prompts to Try in `adk web`
+- **Licensed agency check:** *"Check Lanka Horizon agency, phone 0112345678."*
+- **Clone agency check:** *"Check Lanka Horizon, phone 0779999999."*
+- **Fee & scam check:** *"They want 250,000 LKR for a UAE Hospitality job and asked me to pay via eZ Cash today."*
+- **Emergency Help Mode:** *"I am in UAE and my sponsor took my passport and is not paying me."*
+

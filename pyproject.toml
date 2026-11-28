@@ -1,16 +1,19 @@
 [project]
-name = "carrer-agent"
+name = "safemigrate"
 version = "0.1.0"
 description = "SafeMigrate: Sri Lanka Migrant Worker Recruitment Checker built with Google ADK"
+readme = "README.md"
 authors = [
     { name = "kavix", email = "kavix@yahoo.com" }
 ]
 requires-python = ">=3.12"
 dependencies = [
     "google-adk>=1.18.0",
+    "litellm>=1.111.0",
     "pillow>=11.0.0",
     "pydantic>=2.10.0",
     "rapidfuzz>=3.10.0",
+    "typesafe-sdk>=0.7.6",
 ]
 
 [dependency-groups]
@@ -19,7 +22,10 @@ dev = [
 ]
 
 [project.scripts]
-carrer-agent = "carrer_agent:main"
+safemigrate = "carrer_agent:main"
+
+[tool.uv.build-backend]
+module-name = "carrer_agent"
 
 [build-system]
 requires = ["uv_build>=0.13.1,<0.14.0"]
