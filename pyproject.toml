@@ -7,7 +7,7 @@ authors = [
 ]
 requires-python = ">=3.9"
 dependencies = [
-    "google-adk",
+    "google-adk>=1.18.0",
 ]
 
 [project.scripts]
