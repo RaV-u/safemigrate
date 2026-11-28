@@ -12,6 +12,7 @@ dependencies = [
     "pillow>=11.0.0",
     "pydantic>=2.10.0",
     "rapidfuzz>=3.10.0",
+    "typesafe-sdk>=0.7.6",
 ]
 
 [dependency-groups]
