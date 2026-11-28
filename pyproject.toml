@@ -5,7 +5,7 @@ description = "Carrier Agent"
 authors = [
     { name = "kavix", email = "kavix@yahoo.com" }
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 dependencies = [
     "google-adk>=1.18.0",
 ]
