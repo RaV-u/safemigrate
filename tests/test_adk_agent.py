@@ -21,9 +21,9 @@ from carrer_agent.tools.adk_tools import (
 
 
 def test_root_agent_registers_all_safemigrate_tools() -> None:
-    """Verify the Google ADK Agent is configured with all SafeMigrate tools."""
+    """Verify the Google ADK coordinator is configured with all specialist sub-agents."""
     assert root_agent.name == "safemigrate_checker"
-    assert len(root_agent.tools) == 10
+    assert len(root_agent.sub_agents) == 4
     assert root_agent.on_model_error_callback is not None
 
 
