@@ -40,16 +40,24 @@ def configure_tracing(
     provider = TracerProvider(resource=resource)
 
     otlp_endpoint = (
-        os.getenv("WSO2_AGENT_MANAGER_OTLP_ENDPOINT", "").strip()
+        os.getenv("AMP_OTEL_ENDPOINT", "").strip()
+        or os.getenv("WSO2_AGENT_MANAGER_OTLP_ENDPOINT", "").strip()
         or os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "").strip()
     )
     if exporter is not None:
         provider.add_span_processor(BatchSpanProcessor(exporter))
     elif otlp_endpoint:
         headers: dict[str, str] = {}
-        api_key = os.getenv("WSO2_AGENT_MANAGER_API_KEY", "").strip()
-        if api_key and api_key != "your-wso2-agent-manager-api-key":
+        api_key = (
+            os.getenv("AMP_AGENT_API_KEY", "").strip()
+            or os.getenv("WSO2_AGENT_MANAGER_API_KEY", "").strip()
+        )
+        if api_key and api_key not in (
+            "your-amp-agent-api-key",
+            "your-wso2-agent-manager-api-key",
+        ):
             headers["Authorization"] = f"Bearer {api_key}"
+            headers["x-amp-api-key"] = api_key
         endpoint_url = (
             otlp_endpoint
             if otlp_endpoint.endswith("/v1/traces")

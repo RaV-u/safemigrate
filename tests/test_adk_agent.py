@@ -36,7 +36,7 @@ def test_adk_tool_wrappers_return_json_dicts() -> None:
     assert agency["agency_id"] == "ag-001"
     assert agency["findings"] == []
 
-    missing_agency = lookup_agency_tool(name="asliya wide")
+    missing_agency = lookup_agency_tool(name="zzzz_nonexistent_agency_xyz")
     assert missing_agency["match_status"] == "not_found"
     assert len(missing_agency["findings"]) == 1
 

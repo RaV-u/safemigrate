@@ -50,6 +50,8 @@ services:
     environment:
       SAFEMIGRATE_DATABASE_URL: postgresql+psycopg://safemigrate:safemigrate_dev_password@postgres:5432/safemigrate
       REDIS_URL: redis://redis:6379/0
+      AMP_OTEL_ENDPOINT: ${AMP_OTEL_ENDPOINT:-http://otel-collector:4318}
+      AMP_AGENT_API_KEY: ${AMP_AGENT_API_KEY:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       WSO2_AGENT_ID: safemigrate-checker
     ports:

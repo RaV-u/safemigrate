@@ -9,7 +9,9 @@ agent:
     coordinatorCardUrl: http://safemigrate-api:8000/a2a/.well-known/agent-card.json
   telemetry:
     protocol: otlp/http
-    endpoint: ${WSO2_AGENT_MANAGER_OTLP_ENDPOINT:-http://otel-collector:4318/v1/traces}
+    package: amp-instrumentation
+    cliWrapper: amp-instrument uv run uvicorn carrer_agent.api.app:app --host 0.0.0.0 --port 8000
+    endpoint: ${AMP_OTEL_ENDPOINT:-http://otel-collector:4318/v1/traces}
     resourceAttributes:
       wso2.agent.id: safemigrate-checker
       wso2.agent.framework: google-adk
