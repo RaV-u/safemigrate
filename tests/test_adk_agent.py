@@ -69,10 +69,20 @@ def test_calculate_risk_score_tool_coerces_partial_llm_finding() -> None:
 def test_select_primary_model_uses_mistral_when_google_missing(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """Verify select_primary_model selects LiteLlm Mistral when GOOGLE_API_KEY is unset."""
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.delenv("SAFEMIGRATE_PROVIDER", raising=False)
+    monkeypatch.delenv("SAFEMIGRATE_FALLBACK_MODEL", raising=False)
     monkeypatch.setenv("MISTRAL_API_KEY", "test-key")
     model = select_primary_model()
     assert getattr(model, "model", None) == "mistral/mistral-small-latest"
+
+
+def test_select_primary_model_uses_groq_when_selected(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Verify select_primary_model selects LiteLlm Groq when SAFEMIGRATE_PROVIDER=groq."""
+    monkeypatch.setenv("SAFEMIGRATE_PROVIDER", "groq")
+    monkeypatch.setenv("GROQ_API_KEY", "test-groq-key")
+    model = select_primary_model()
+    assert getattr(model, "model", None) == "groq/openai/gpt-oss-120b"
 
 
 def test_mistral_fallback_on_rate_limit_error() -> None:
