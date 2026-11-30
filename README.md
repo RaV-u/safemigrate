@@ -1,5 +1,7 @@
 # SafeMigrate — Sri Lanka Migrant Worker Recruitment Checker
 
+[![Good First Issues](https://img.shields.io/github/issues/kavix/safemigrate/good%20first%20issue?label=good%20first%20issues)](https://github.com/kavix/safemigrate/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+
 [![CI](https://github.com/kavix/safemigrate/actions/workflows/ci.yml/badge.svg)](https://github.com/kavix/safemigrate/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
@@ -13,6 +15,8 @@
 ## Architecture & UML Diagrams
 
 > **Detailed Reference:** See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete component breakdown, A2A/Telegram workflows, database schema, and a **tool-call linkage & dependency matrix** showing which Python modules, DB tables, and packages each ADK tool uses.
+
+**Companion repository:** [`kavix/safemigrate-ui`](https://github.com/kavix/safemigrate-ui) contains the frontend, landing page, and WebMCP integration.
 
 SafeMigrate separates **fast System-1 decisions (Jev)**, **multimodal understanding & translation (Google ADK with Gemini / Groq / Mistral)**, and **facts & scoring (deterministic Python)**.
 
@@ -199,7 +203,30 @@ Edit `.env` and add your keys (`GOOGLE_API_KEY`, optional `GROQ_API_KEY` / `MIST
   docker compose --profile telegram up --build
   ```
 
-### 4. Run Tests
+### 4. Running the API for Frontend / WebMCP Development
+
+Copy the documented development settings, then start the API on the loopback interface:
+
+```zsh
+cp .env.example .env
+uv run uvicorn carrer_agent.api.app:app --host 127.0.0.1 --port 8000
+```
+
+Open the interactive API documentation at <http://127.0.0.1:8000/docs>. A frontend can create a deterministic check and use the returned `check_id` when posting feedback:
+
+```zsh
+curl -s http://127.0.0.1:8000/check/agency \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Lanka Horizon","phone":"0779999999"}'
+
+curl -s http://127.0.0.1:8000/feedback \
+  -H 'Content-Type: application/json' \
+  -d '{"check_id":1,"helpful":true,"comment":"Clear result"}'
+```
+
+Replace `1` with the `check_id` from the first response.
+
+### 5. Run Tests
 ```zsh
 uv run pytest -v
 ```
